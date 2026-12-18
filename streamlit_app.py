@@ -10,6 +10,7 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
 html, body, [class*="st-"], .stMarkdown, p, li, label, input, textarea { font-family: 'Inter', sans-serif; }
 h1, h2, h3, h4 { font-family: 'Anton', 'Impact', sans-serif !important; text-transform: uppercase; letter-spacing: .5px; font-weight: 400 !important; }
+h1 *, h2 *, h3 *, h4 *, .stButton > button *, .stDownloadButton > button * { font-family: 'Anton', 'Impact', sans-serif !important; font-weight: 400 !important; }
 .stButton > button, .stDownloadButton > button { font-family: 'Anton', 'Impact', sans-serif; text-transform: uppercase; letter-spacing: .6px; border-radius: 4px; }
 .stButton > button[kind="primary"] { background: #7A1F2B; border-color: #7A1F2B; color: #FFFFFF; }
 .stButton > button[kind="primary"]:hover { background: #8E2635; border-color: #8E2635; color: #FFFFFF; }
