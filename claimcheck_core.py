@@ -1,4 +1,4 @@
-"""ClaimCheck core logic — no UI code here, so it can be tested on its own."""
+"""ListingProof (formerly ClaimCheck) core logic — no UI code here, so it can be tested on its own."""
 import csv, json, os, re, html, time
 from datetime import datetime
 import requests
@@ -250,63 +250,88 @@ def parse_verdict(resp, ev, listing_text):
             "unsupported": new_nums + new_terms}
 
 
-# ---------------- rendering ----------------
-COLORS = {"FLAG": "#B42318", "REVIEW": "#B54708", "PASS": "#027A48"}
+# ---------------- rendering (ListingProof "Third Umpire" identity) ----------------
+# Stadium Black #111111 · Scoreboard White #FFFFFF · Deccan Maroon #7A1F2B · Replay Blue #1F4FD8
+# Tracker Blue #3D7BFF (on black only) · Pitch Grey #6B6B6B · PASS green #027A48
+COLORS = {"FLAG": "#7A1F2B", "REVIEW": "#1F4FD8", "PASS": "#027A48"}
 HEAD = {"FLAG": "High risk — fix before publishing", "REVIEW": "Needs a closer look before publishing", "PASS": "Low risk — looks okay to publish"}
-CSS = ("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1B2430;line-height:1.5;"
-       "background:#FAF8F4;border-radius:12px;padding:18px 20px")
+CALL = {"FLAG": "OUT. Fix it before it goes live.", "REVIEW": "Umpire's call. Have a person look.", "PASS": "NOT OUT. Clear to publish."}
+DISPLAY = "font-family:'Anton','Impact','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.5px;font-weight:400"
+MONO = "font-family:'JetBrains Mono','SFMono-Regular',Menlo,Consolas,monospace"
+BODY = "font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif"
+CSS = f"{BODY};color:#111111;line-height:1.55;background:#FFFFFF;border-radius:6px;padding:0;overflow:hidden;border:1px solid #2A2A2A"
+H4 = f"{DISPLAY};font-size:19px;margin:18px 0 4px;color:#111111"
 e_ = html.escape
+
+
+def _arc(c):
+    # Hawk-Eye ball-tracking arc that lands on the verdict
+    return (f'<svg viewBox="0 0 600 70" width="100%" style="display:block;max-height:70px">'
+            f'<path d="M6 66 C 160 4, 360 4, 580 26" fill="none" stroke="#3D7BFF" stroke-width="3" stroke-dasharray="9 7"/>'
+            f'<circle cx="580" cy="26" r="8" fill="#FFFFFF" stroke="{c}" stroke-width="4"/></svg>')
 
 
 def render_result(res, check_msg, model, listing_title):
     c = COLORS[res["verdict"]]
-    cited = "".join(f'<li><a href="{e_(x["link"])}" target="_blank" style="color:#1A56B0">{e_(x["title"])}</a> <span style="color:#5B6573">({e_(x["source"])}, {e_(x["date"])})</span></li>'
-                    if x["link"] else f'<li>{e_(x["title"])} <span style="color:#5B6573">({e_(x["source"])}, {e_(x["date"])})</span></li>'
+    cited = "".join(f'<li><a href="{e_(x["link"])}" target="_blank" style="color:#1F4FD8">{e_(x["title"])}</a> <span style="color:#6B6B6B">({e_(x["source"])}, {e_(x["date"])})</span></li>'
+                    if x["link"] else f'<li>{e_(x["title"])} <span style="color:#6B6B6B">({e_(x["source"])}, {e_(x["date"])})</span></li>'
                     for x in res["cited"]) or "<li>No closely matching FTC case — the verdict is based on the listing and general FTC principles.</li>"
     mismatch = check_msg.startswith("MISMATCH") or check_msg.startswith("Unusual")
-    warn = (f'<div style="margin-top:6px;padding:8px 10px;background:#FFF7E6;border:1px solid #F5C77E;border-radius:6px;font-size:14px">'
-            f'⚠ Check facts before using: this rewrite mentions <b>{e_(", ".join(res["unsupported"]))}</b>, which is not in your listing.</div>'
+    warn = (f'<div style="margin-top:6px;padding:8px 10px;background:#FBF1F2;border-left:4px solid #7A1F2B;font-size:14px">'
+            f'<b style="color:#7A1F2B">*</b> Check facts before using: this rewrite mentions <b>{e_(", ".join(res["unsupported"]))}</b>, which is not in your listing.</div>'
             if res["unsupported"] else "")
     return f"""<div style="{CSS}">
-<div style="background:#fff;border:1px solid #E3E0D8;border-left:8px solid {c};border-radius:10px;padding:16px 18px">
- <div style="font-size:13px;color:#5B6573">{e_(listing_title[:110])}</div>
- <div style="font-size:22px;font-weight:700;color:{c};margin:4px 0">{res['verdict']} · {HEAD[res['verdict']]}</div>
- <div style="font-size:15px">Risk score <b>{res['risk']}</b> / 100 · claim type: {e_(res['claim_type'].replace('_', ' '))}</div>
- <div style="height:8px;background:#eee;border-radius:4px;margin:8px 0 2px"><div style="height:8px;width:{res['risk']}%;background:{c};border-radius:4px"></div></div>
- <div style="font-size:13px;color:#3E4652;margin-top:6px"><b>What the score means:</b> how serious the problem would be if this claim is wrong
+<div style="background:#111111;color:#FFFFFF;padding:16px 18px 14px;border-bottom:4px solid #7A1F2B">
+ <div style="{MONO};font-size:11px;letter-spacing:2px;color:#9A9A9A;text-transform:uppercase">Decision review · {e_(listing_title[:70])}</div>
+ {_arc(c)}
+ <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+  <div>
+   <div style="{MONO};font-size:13px;color:#FFFFFF">RISK {res['risk']}/100 · {e_(res['claim_type'].replace('_', ' ').upper())}</div>
+   <div style="{DISPLAY};font-size:22px;color:#FFFFFF;margin-top:4px">{CALL[res['verdict']]}</div>
+  </div>
+  <div style="{DISPLAY};font-size:40px;line-height:1;background:{c};color:#FFFFFF;padding:8px 18px">{res['verdict']}</div>
+ </div>
+ <div style="height:6px;background:#2A2A2A;margin:12px 0 4px"><div style="height:6px;width:{res['risk']}%;background:{c}"></div></div>
+ <div style="font-size:12px;color:#C9C9C9;margin-top:6px"><b>{HEAD[res['verdict']]}.</b> The score is how serious the problem would be if this claim is wrong
  (not how confident the AI is). 70+ = fix before publishing · 40–69 = have a person check · under 40 = low risk.</div>
 </div>
-<h4 style="margin:16px 0 4px;color:#1B2430">What was checked</h4>
-<ul style="margin:0;padding-left:20px;font-size:14px">
- <li>✓ <b>Discount math</b>: calculated by the tool from the prices you entered, so you can re-check it yourself.</li>
- <li>✓ <b>Similar FTC cases</b>: your listing was compared with {res.get('evidence_total', 0)} FTC records; the {res.get('retrieved', 0)} closest were given to the AI.</li>
- <li>✓ <b>AI review</b>: the AI picked the single riskiest claim and explained it.</li>
- <li>✗ <b>Not checked</b>: whether your prices, specs or reviews are true. ClaimCheck only knows what you typed, so a PASS means no risky
+<div style="padding:4px 18px 16px">
+<h4 style="{H4}">What was checked</h4>
+<ul style="margin:0;padding-left:20px;font-size:14px;list-style:'▸  '">
+ <li><b>Discount math</b>: calculated by the tool from the prices you entered, so you can re-check it yourself.</li>
+ <li><b>Similar FTC cases</b>: your listing was compared with {res.get('evidence_total', 0)} FTC records; the {res.get('retrieved', 0)} closest were given to the AI.</li>
+ <li><b>AI review</b>: the AI picked the single riskiest claim and explained it.</li>
+ <li><b style="color:#7A1F2B">Not checked</b>: whether your prices, specs or reviews are true. ListingProof only knows what you typed, so a PASS means no risky
  claim was found in that text, not that the product facts are verified.</li>
 </ul>
-<h4 style="margin:16px 0 4px;color:#1B2430">The riskiest claim</h4><div>“{e_(res['primary_claim'])}”</div>
-<h4 style="margin:14px 0 4px;color:#1B2430">Why</h4><div>{e_(res['reasoning'])}</div>
-<h4 style="margin:14px 0 4px;color:#1B2430">Price check</h4><div style="{'color:#B42318;font-weight:600' if mismatch else ''}">{e_(check_msg)}</div>
-<h4 style="margin:14px 0 4px;color:#1B2430">Similar FTC cases</h4><ul style="margin:0;padding-left:20px">{cited}</ul>
-<h4 style="margin:14px 0 4px;color:#1B2430">How to prove or disprove the claim</h4><div>{e_(res['falsification'])}</div>
-<h4 style="margin:14px 0 4px;color:#1B2430">Suggested safer wording</h4>
-<div style="padding:10px 12px;background:#F0F7F3;border:1px solid #CFE7DA;border-radius:6px">{e_(res['rewrite'])}</div>{warn}
-<div style="margin-top:14px;font-size:12px;color:#5B6573">This is a first-pass risk check, not legal advice. Model: {e_(model)}{' · verdict adjusted to match its score' if res['corrected'] else ''}.</div>
+<h4 style="{H4}">The riskiest claim</h4><div>“{e_(res['primary_claim'])}”</div>
+<h4 style="{H4}">Why</h4><div>{e_(res['reasoning'])}</div>
+<h4 style="{H4}">Price check</h4><div style="{MONO};font-size:13px;{'color:#7A1F2B;font-weight:700' if mismatch else ''}">{e_(check_msg)}</div>
+<h4 style="{H4}">Similar FTC cases</h4><ul style="margin:0;padding-left:20px">{cited}</ul>
+<h4 style="{H4}">How to prove or disprove the claim</h4><div>{e_(res['falsification'])}</div>
+<h4 style="{H4};color:#1F4FD8">Suggested safer wording</h4>
+<div style="padding:10px 12px;background:#EEF2FC;border-left:4px solid #1F4FD8">{e_(res['rewrite'])}</div>{warn}
+<div style="margin-top:14px;{MONO};font-size:11px;color:#6B6B6B">FIRST-PASS RISK CHECK, NOT LEGAL ADVICE · MODEL: {e_(model)}{' · VERDICT ADJUSTED TO MATCH ITS SCORE' if res['corrected'] else ''}</div>
+</div>
 </div>"""
 
 
 def render_error(msg):
-    return (f'<div style="{CSS};border:1px solid #F3C5BF;border-left:8px solid #B42318;background:#FFF4F2">'
-            f'<div style="font-size:18px;font-weight:700;color:#B42318">Couldn\'t check this listing</div>'
+    return (f'<div style="{CSS};border-left:8px solid #7A1F2B;padding:16px 18px">'
+            f'<div style="{DISPLAY};font-size:22px;color:#7A1F2B">Couldn\'t check this listing</div>'
             f'<div style="margin-top:6px;font-size:15px">{e_(msg)}</div></div>')
 
 
-EMPTY_HTML = (f'<div style="{CSS};border:1px dashed #C9C3B5;color:#3E4652">'
-              '<div style="font-size:17px;font-weight:600;color:#1B2430">Your result will appear here</div>'
-              '<ol style="margin:8px 0 0;padding-left:20px"><li>Paste the listing details on the left — or pick an example.</li>'
-              '<li>Click <b>Check this listing</b>.</li><li>You\'ll get a verdict (FLAG, REVIEW or PASS), the reason, similar FTC cases, '
+EMPTY_HTML = (f'<div style="{CSS}">'
+              f'<div style="background:#111111;color:#FFFFFF;padding:16px 18px;border-bottom:4px solid #7A1F2B">'
+              f'<div style="{MONO};font-size:11px;letter-spacing:2px;color:#9A9A9A">DECISION REVIEW · AWAITING LISTING</div>'
+              f'{_arc("#6B6B6B")}'
+              f'<div style="{DISPLAY};font-size:26px">The replay will appear here</div></div>'
+              '<div style="padding:12px 18px 16px;color:#111111"><ol style="margin:0;padding-left:20px">'
+              '<li>Paste the listing details on the left — or pick an example.</li>'
+              '<li>Click <b>Check this listing</b>.</li><li>You\'ll get the call (FLAG, REVIEW or PASS), the reason, similar FTC cases, '
               'and safer wording you can paste back into your listing.</li></ol>'
-              '<div style="margin-top:10px;font-size:13px">Takes about 10 seconds. A first-pass risk check, not legal advice.</div></div>')
+              f'<div style="margin-top:10px;{MONO};font-size:12px;color:#6B6B6B">~10 SECONDS · FIRST-PASS RISK CHECK, NOT LEGAL ADVICE</div></div></div>')
 
 
 def check_listing(title, price, mrp, discount, rating, claims, api_key, evidence, post=requests.post):
@@ -321,7 +346,10 @@ def check_listing(title, price, mrp, discount, rating, claims, api_key, evidence
 
 
 def memo_html(res, check_msg, model, title):
-    return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>ClaimCheck memo</title></head>"
-            f"<body style='max-width:820px;margin:30px auto;padding:0 20px;background:#FAF8F4'>"
-            f"<h2 style='font-family:Arial'>ClaimCheck review memo</h2>{render_result(res, check_msg, model, clean(title))}"
-            f"<p style='font-family:Arial;font-size:12px;color:#5B6573'>Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}</p></body></html>")
+    fonts = ("<link href='https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700"
+             "&family=JetBrains+Mono&display=swap' rel='stylesheet'>")
+    return (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>ListingProof review memo</title>{fonts}</head>"
+            f"<body style='max-width:820px;margin:30px auto;padding:0 20px;background:#FFFFFF'>"
+            f"<h2 style=\"{DISPLAY};font-size:30px;color:#111111\">LISTING <span style='color:#7A1F2B'>PROOF</span> · review memo</h2>"
+            f"{render_result(res, check_msg, model, clean(title))}"
+            f"<p style=\"{MONO};font-size:12px;color:#6B6B6B\">Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}</p></body></html>")

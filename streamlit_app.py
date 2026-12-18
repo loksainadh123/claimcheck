@@ -2,7 +2,23 @@ import os, traceback
 import streamlit as st
 import claimcheck_core as cc
 
-st.set_page_config(page_title="ClaimCheck — listing claims checker", page_icon="🔎", layout="wide")
+st.set_page_config(page_title="ListingProof — every claim gets a review", page_icon="🏏", layout="wide")
+
+# ListingProof "Third Umpire" identity: Anton (display) + Inter (body) + JetBrains Mono (data)
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+html, body, [class*="st-"], .stMarkdown, p, li, label, input, textarea { font-family: 'Inter', sans-serif; }
+h1, h2, h3, h4 { font-family: 'Anton', 'Impact', sans-serif !important; text-transform: uppercase; letter-spacing: .5px; font-weight: 400 !important; }
+.stButton > button, .stDownloadButton > button { font-family: 'Anton', 'Impact', sans-serif; text-transform: uppercase; letter-spacing: .6px; border-radius: 4px; }
+.stButton > button[kind="primary"] { background: #7A1F2B; border-color: #7A1F2B; color: #FFFFFF; }
+.stButton > button[kind="primary"]:hover { background: #8E2635; border-color: #8E2635; color: #FFFFFF; }
+.stTextInput input, .stTextArea textarea { border-radius: 4px; }
+[data-testid="stCaptionContainer"] { font-family: 'JetBrains Mono', monospace; color: #9A9A9A; }
+.lp-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 3px; color: #3D7BFF; text-transform: uppercase; }
+.lp-bar { height: 4px; background: #7A1F2B; margin: 6px 0 18px; }
+</style>
+""", unsafe_allow_html=True)
 
 
 @st.cache_resource
@@ -75,7 +91,7 @@ def run_check():
     try:
         res, check_msg, model = cc.check_listing(s.title, s.price, s.mrp, s.discount, s.rating, s.claims, get_key(), EVIDENCE)
         s.result_html = cc.render_result(res, check_msg, model, cc.clean(s.title))
-        s.memo = (cc.memo_html(res, check_msg, model, s.title), f"ClaimCheck_{res['verdict']}.html")
+        s.memo = (cc.memo_html(res, check_msg, model, s.title), f"ListingProof_{res['verdict']}.html")
     except cc.FriendlyError as e:
         s.result_html, s.memo = cc.render_error(str(e)), None
     except Exception:
@@ -85,10 +101,21 @@ def run_check():
         s.memo = None
 
 
-st.title("🔎 ClaimCheck")
-st.markdown("#### Check a product listing before it goes live")
-st.markdown("Paste a listing below. ClaimCheck looks for **discount, review and performance claims** that resemble ones the FTC "
-            "has taken action against, and suggests safer wording. *First-pass risk check — not legal advice.*")
+LOGO = """<div style="display:flex;align-items:center;gap:12px">
+<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+ <rect x="3" y="7" width="42" height="34" rx="6" fill="#111111" stroke="#E0485A" stroke-width="3"/>
+ <path d="M10 34 C 18 16, 28 13, 36 17" fill="none" stroke="#3D7BFF" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>
+ <circle cx="37" cy="17" r="4" fill="#FFFFFF"/>
+</svg>
+<span style="font-family:'Anton','Impact',sans-serif;font-size:38px;letter-spacing:1px;line-height:1">LISTING <span style="color:#E0485A">PROOF</span></span>
+</div>"""
+st.markdown(LOGO, unsafe_allow_html=True)
+st.markdown('<div class="lp-eyebrow">The third umpire for your listings · decision review in ~10s</div><div class="lp-bar"></div>',
+            unsafe_allow_html=True)
+st.markdown("### Every claim gets a review.")
+st.markdown("Paste a listing below. ListingProof replays it against **discount, review and performance claims** the FTC "
+            "has taken action against, makes the call (**FLAG**, **REVIEW** or **PASS**) and suggests safer wording. "
+            "*First-pass risk check — not legal advice.*")
 st.caption(f"Compared against {len(EVIDENCE)} FTC press releases and enforcement cases. {' '.join(EVIDENCE_NOTES)}")
 
 left, right = st.columns([5, 6], gap="large")
